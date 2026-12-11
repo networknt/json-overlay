@@ -4,6 +4,7 @@
 
 **Commits:**
 
+- upgrade central-publishing to 0.12.0 from 0.11.0 ([444fa77](https://github.com/networknt/json-overlay/commit/444fa77b67e5d29b42e57fb04a65f908fd36a59d)) (by Steve Hu)
 - upgrade to version 2.4.2 before release in patch branch ([43390d4](https://github.com/networknt/json-overlay/commit/43390d487517e37e8823f7155e40a103ec197a50)) (by Steve Hu)
 - upgrade jackson to 2.22.4 from 2.22.3 ([dd98eb8](https://github.com/networknt/json-overlay/commit/dd98eb8bb98ebebd62f5b4acc2d7a3ccef297d63)) (by Steve Hu)
 
