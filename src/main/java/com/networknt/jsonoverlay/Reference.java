@@ -136,6 +136,8 @@ public class Reference {
 				if (json.isMissingNode()) {
 					return failResolve("Referenced node not present in JSON document");
 				}
+				// Nested references use the target document, while the original alias stays the cache key.
+				this.manager = current.getManager();
 				this.valid = true;
 			}
 		}

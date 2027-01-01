@@ -47,7 +47,10 @@ class InMemoryReferenceTest {
 	void fragmentsFollowTheReferencedDocument(@TempDir Path dir) throws IOException {
 		var file = Files.writeString(dir.resolve("common.yaml"), "alias: {$ref: '#/value'}\nvalue: external");
 		var manager = document("value: local\nalias: {$ref: '" + file.toUri() + "#/alias'}");
-		assertEquals("external", manager.getReference("#/alias").getJson().asString());
+		var alias = manager.getReference("#/alias");
+		assertEquals("external", alias.getJson().asString());
+		assertSame(manager.getManagerFor(file.toUri().toURL()), alias.getManager());
+		assertEquals("#/alias", alias.getNormalizedRef());
 	}
 
 	@Test
