@@ -43,6 +43,7 @@ class InMemoryReferenceTest {
 				'first%20name': percent
 				'first+name': plus
 				'café/a': unicode
+				'\uFFFD': replacement
 				""");
 		var url = URI.create("https://example.invalid/spec.yaml").toURL();
 		var based = new ReferenceManager(url, memory.loadDoc(), loader);
@@ -52,7 +53,12 @@ class InMemoryReferenceTest {
 			assertEquals("plus", manager.getReference("#/first+name").getJson().asString());
 			assertEquals("plus", manager.getReference("#/first%2Bname").getJson().asString());
 			assertEquals("unicode", manager.getReference("#/caf%C3%A9%7E1a").getJson().asString());
-			assertTrue(manager.getReference("#/bad%2").isInvalid());
+			assertEquals("replacement", manager.getReference("#/%EF%BF%BD").getJson().asString());
+			for (String invalid : new String[] { "#/bad%2", "#/%FF", "#/%C3", "#/%C0%AF", "#/%ED%A0%80" }) {
+				var ref = manager.getReference(invalid);
+				assertTrue(ref.isInvalid(), invalid);
+				assertTrue(ref.getInvalidReason().getMessage().contains("Invalid URI fragment"));
+			}
 		}
 	}
 
