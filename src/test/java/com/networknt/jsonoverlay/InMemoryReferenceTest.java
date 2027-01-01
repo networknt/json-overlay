@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -33,6 +34,26 @@ class InMemoryReferenceTest {
 		assertEquals("first", first.getReference("#/alias").getJson().asString());
 		assertEquals("second", second.getReference("#/value").getJson().asString());
 		assertTrue(first.getReference("#/missing").isInvalid());
+	}
+
+	@Test
+	void decodesFragmentsOnceBeforeCompilingPointers() throws IOException {
+		var memory = document("""
+				'first name': space
+				'first%20name': percent
+				'first+name': plus
+				'café/a': unicode
+				""");
+		var url = URI.create("https://example.invalid/spec.yaml").toURL();
+		var based = new ReferenceManager(url, memory.loadDoc(), loader);
+		for (var manager : new ReferenceManager[] { memory, based }) {
+			assertEquals("space", manager.getReference("#/first%20name").getJson().asString());
+			assertEquals("percent", manager.getReference("#/first%2520name").getJson().asString());
+			assertEquals("plus", manager.getReference("#/first+name").getJson().asString());
+			assertEquals("plus", manager.getReference("#/first%2Bname").getJson().asString());
+			assertEquals("unicode", manager.getReference("#/caf%C3%A9%7E1a").getJson().asString());
+			assertTrue(manager.getReference("#/bad%2").isInvalid());
+		}
 	}
 
 	@Test

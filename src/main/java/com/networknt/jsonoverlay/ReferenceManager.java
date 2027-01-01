@@ -15,6 +15,8 @@ package com.networknt.jsonoverlay;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
@@ -78,22 +80,29 @@ public class ReferenceManager {
 	}
 
 	public Reference getReference(String refString) {
-		if (docUrl == null && (refString.isEmpty() || refString.startsWith("#"))) {
-			// Each in-memory root owns its registry, so the fragment alone identifies the target.
-			String fragment = refString.isEmpty() ? "" : refString.substring(1);
-			return new Reference(refString, fragment, "#" + fragment, this);
-		}
 		try {
+			if (docUrl == null && (refString.isEmpty() || refString.startsWith("#"))) {
+				// Each in-memory root owns its registry, so the fragment alone identifies the target.
+				String raw = refString.isEmpty() ? "" : refString.substring(1);
+				return new Reference(refString, decodeFragment(raw), "#" + raw, this);
+			}
 			URL url = new URL(docUrl, refString);
-			String fragment = url.getRef();
+			String fragment = decodeFragment(url.getRef());
 			ReferenceManager manager = getManagerFor(url);
 			return new Reference(refString, fragment, normalize(url, false).toString(), manager);
+		} catch (URISyntaxException e) {
+			return new Reference(refString, new ResolutionException("Invalid URI fragment in " + refString, null, e), null);
 		} catch (MalformedURLException e) {
 			String message = docUrl == null && !refString.matches("^[a-zA-Z][a-zA-Z0-9+.-]*:.*")
 					? "A base URL is required for relative reference " + refString
 					: "Invalid reference URL " + refString;
 			return new Reference(refString, new ResolutionException(message, null, e), null);
 		}
+	}
+
+	private static String decodeFragment(String raw) throws URISyntaxException {
+		// RFC 6901 section 6: decode once before JSON Pointer unescaping. A literal '+' stays '+'.
+		return raw != null && raw.contains("%") ? new URI("#" + raw).getFragment() : raw;
 	}
 
 	public Optional<PositionInfo> getPositionInfo(JsonPointer pointer) {
