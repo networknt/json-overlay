@@ -59,7 +59,7 @@ public class ReferenceManager {
 	}
 
 	public Reference getDocReference() {
-		return getReference(docUrl.toString());
+		return getReference(docUrl == null ? "#" : docUrl.toString());
 	}
 
 	public ReferenceManager getManagerFor(URL url) {
@@ -78,17 +78,28 @@ public class ReferenceManager {
 	}
 
 	public Reference getReference(String refString) {
+		if (docUrl == null && (refString.isEmpty() || refString.startsWith("#"))) {
+			// Each in-memory root owns its registry, so the fragment alone identifies the target.
+			String fragment = refString.isEmpty() ? "" : refString.substring(1);
+			return new Reference(refString, fragment, "#" + fragment, this);
+		}
 		try {
 			URL url = new URL(docUrl, refString);
 			String fragment = url.getRef();
 			ReferenceManager manager = getManagerFor(url);
 			return new Reference(refString, fragment, normalize(url, false).toString(), manager);
 		} catch (MalformedURLException e) {
-			return new Reference(refString, new ResolutionException(null, e), null);
+			String message = docUrl == null && !refString.matches("^[a-zA-Z][a-zA-Z0-9+.-]*:.*")
+					? "A base URL is required for relative reference " + refString
+					: "Invalid reference URL " + refString;
+			return new Reference(refString, new ResolutionException(message, null, e), null);
 		}
 	}
 
 	public Optional<PositionInfo> getPositionInfo(JsonPointer pointer) {
+		if (docUrl == null) {
+			return Optional.empty();
+		}
 		if (!positions.containsKey(pointer)) {
 			positions.put(pointer, registry.getPositionInfo(docUrl.toString(), pointer));
 		}
@@ -96,7 +107,7 @@ public class ReferenceManager {
 	}
 
 	public JsonNode loadDoc() throws IOException {
-		if (doc == null) {
+		if (doc == null && docUrl != null) {
 			doc = registry.loadDoc(docUrl);
 		}
 		return doc;

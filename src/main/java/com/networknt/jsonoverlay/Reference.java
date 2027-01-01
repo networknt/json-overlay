@@ -47,6 +47,7 @@ public class Reference {
 	public Reference(String refString, ResolutionException invalidReason, ReferenceManager manager) {
 		this.refString = refString;
 		this.invalidReason = invalidReason;
+		this.valid = false;
 		this.manager = manager;
 	}
 
@@ -126,14 +127,14 @@ public class Reference {
 			}
 			currentJson = current.pointer != null ? currentJson.at(current.pointer) : currentJson;
 			if (isReferenceNode(currentJson)) {
-				current = manager.getReference(currentJson);
+				current = current.getManager().getReference(currentJson);
 				if (current.isInvalid(false)) {
-					return failResolve("Invalid reference in reference chain", current.getInvalidReason());
+					return failResolve(null, current.getInvalidReason());
 				}
 			} else {
 				this.json = currentJson;
 				if (json.isMissingNode()) {
-					failResolve("Referenced node not present in JSON document");
+					return failResolve("Referenced node not present in JSON document");
 				}
 				this.valid = true;
 			}
