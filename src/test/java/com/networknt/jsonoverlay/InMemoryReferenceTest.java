@@ -1,0 +1,101 @@
+package com.networknt.jsonoverlay;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import tools.jackson.core.JsonPointer;
+
+class InMemoryReferenceTest {
+	private final JsonLoader loader = new JsonLoader();
+
+	private ReferenceManager document(String yaml) throws IOException {
+		return new ReferenceManager(null, loader.loadString(null, yaml), loader);
+	}
+
+	@Test
+	void rootAndFragmentsStayWithinTheirDocument() throws IOException {
+		var first = document("value: first\nalias: {$ref: '#/value'}");
+		var second = document("value: second");
+		assertSame(first.loadDoc(), first.getDocReference().getJson());
+		assertSame(first.loadDoc(), first.getReference("#").getJson());
+		assertEquals("#", first.getReference("").getNormalizedRef());
+		assertTrue(first.getPositionInfo(JsonPointer.compile("/value")).isEmpty());
+		assertEquals("first", first.getReference("#/alias").getJson().asString());
+		assertEquals("second", second.getReference("#/value").getJson().asString());
+		assertTrue(first.getReference("#/missing").isInvalid());
+	}
+
+	@Test
+	void decodesFragmentsOnceBeforeCompilingPointers() throws IOException {
+		var memory = document("""
+				'first name': space
+				'first%20name': percent
+				'first+name': plus
+				'café/a': unicode
+				'\uFFFD': replacement
+				""");
+		var url = URI.create("https://example.invalid/spec.yaml").toURL();
+		var based = new ReferenceManager(url, memory.loadDoc(), loader);
+		for (var manager : new ReferenceManager[] { memory, based }) {
+			assertEquals("space", manager.getReference("#/first%20name").getJson().asString());
+			assertEquals("percent", manager.getReference("#/first%2520name").getJson().asString());
+			assertEquals("plus", manager.getReference("#/first+name").getJson().asString());
+			assertEquals("plus", manager.getReference("#/first%2Bname").getJson().asString());
+			assertEquals("unicode", manager.getReference("#/caf%C3%A9%7E1a").getJson().asString());
+			assertEquals("replacement", manager.getReference("#/%EF%BF%BD").getJson().asString());
+			for (String invalid : new String[] { "#/bad%2", "#/%FF", "#/%C3", "#/%C0%AF", "#/%ED%A0%80" }) {
+				var ref = manager.getReference(invalid);
+				assertTrue(ref.isInvalid(), invalid);
+				assertTrue(ref.getInvalidReason().getMessage().contains("Invalid URI fragment"));
+			}
+		}
+	}
+
+	@Test
+	void detectsLocalCycle() throws IOException {
+		var manager = document("a: {$ref: '#/b'}\nb: {$ref: '#/a'}");
+		var ref = manager.getReference("#/a");
+		assertTrue(ref.isInvalid());
+		assertInstanceOf(ResolutionException.ReferenceCycleException.class, ref.getInvalidReason());
+	}
+
+	@Test
+	void fragmentsFollowTheReferencedDocument(@TempDir Path dir) throws IOException {
+		var file = Files.writeString(dir.resolve("common.yaml"), "alias: {$ref: '#/value'}\nvalue: external");
+		var manager = document("value: local\nalias: {$ref: '" + file.toUri() + "#/alias'}");
+		var alias = manager.getReference("#/alias");
+		assertEquals("external", alias.getJson().asString());
+		assertSame(manager.getManagerFor(file.toUri().toURL()), alias.getManager());
+		assertEquals("#/alias", alias.getNormalizedRef());
+		assertEquals("/alias", alias.getFragment());
+		assertEquals("/value", alias.getTarget().getFragment());
+		assertEquals(file.toUri().toURL() + "#/value", alias.getTarget().getNormalizedRef());
+	}
+
+	@Test
+	void relativeFileRequiresBaseEvenInChain(@TempDir Path dir) throws IOException {
+		var file = Files.writeString(dir.resolve("common.yaml"), "value: external");
+		String relative = "./common.yaml#/value";
+		var manager = document("alias: {$ref: '" + relative + "'}");
+		for (String name : new String[] { relative, "#/alias" }) {
+			var ref = manager.getReference(name);
+			assertTrue(ref.isInvalid());
+			assertTrue(ref.getInvalidReason().getMessage().contains("base URL"));
+			assertFalse(ref.resolve());
+		}
+		assertEquals("external", manager.getReference(file.toUri() + "#/value").getJson().asString());
+		var based = new ReferenceManager(dir.resolve("root.yaml").toUri().toURL(), manager.loadDoc(), loader);
+		assertEquals("external", based.getReference("#/alias").getJson().asString());
+	}
+}
