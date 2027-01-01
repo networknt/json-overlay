@@ -192,7 +192,7 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 
 	/* package */String _getPathFromRoot() {
 		if (parent != null) {
-			if (pathInParent.isEmpty()) {
+			if (sharesParentPath()) {
 				return parent._getPathFromRoot();
 			} else {
 				String parentPath = parent._getPathFromRoot();
@@ -203,6 +203,11 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 		} else {
 			return null;
 		}
+	}
+
+	private boolean sharesParentPath() {
+		// An empty property path shares the parent node. An empty map key is a real pointer token.
+		return parent instanceof PropertiesOverlay<?> && pathInParent.isEmpty();
 	}
 
 	private String encodePointerPart(String part) {
@@ -223,8 +228,7 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 		}
 		if (parent != null) {
 			String ref = parent._getJsonReference();
-			// An empty property path shares the parent node. An empty map key is a real pointer token.
-			if (parent instanceof PropertiesOverlay<?> && pathInParent.isEmpty()) {
+			if (sharesParentPath()) {
 				return ref;
 			}
 			// Encode only the new pointer part. The parent reference may already contain percent escapes.
