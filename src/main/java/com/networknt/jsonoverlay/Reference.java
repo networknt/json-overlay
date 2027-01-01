@@ -27,7 +27,9 @@ public class Reference {
 	private String refString;
 	private String normalizedRef;
 	private JsonPointer pointer = null;
-	private ReferenceManager manager;
+	private final ReferenceManager manager;
+	// Keep the alias as the registry key and use the final hop for source locations and nested references.
+	private Reference target = this;
 	private JsonNode json = null;
 	private Boolean valid = null;
 	private ResolutionException invalidReason = null;
@@ -103,7 +105,11 @@ public class Reference {
 	}
 
 	public ReferenceManager getManager() {
-		return manager;
+		return target.manager;
+	}
+
+	Reference getTarget() {
+		return target;
 	}
 
 	public boolean resolve() {
@@ -136,8 +142,7 @@ public class Reference {
 				if (json.isMissingNode()) {
 					return failResolve("Referenced node not present in JSON document");
 				}
-				// Nested references use the target document, while the original alias stays the cache key.
-				this.manager = current.getManager();
+				this.target = current;
 				this.valid = true;
 			}
 		}

@@ -51,6 +51,9 @@ class InMemoryReferenceTest {
 		assertEquals("external", alias.getJson().asString());
 		assertSame(manager.getManagerFor(file.toUri().toURL()), alias.getManager());
 		assertEquals("#/alias", alias.getNormalizedRef());
+		assertEquals("/alias", alias.getFragment());
+		assertEquals("/value", alias.getTarget().getFragment());
+		assertEquals(file.toUri().toURL() + "#/value", alias.getTarget().getNormalizedRef());
 	}
 
 	@Test
