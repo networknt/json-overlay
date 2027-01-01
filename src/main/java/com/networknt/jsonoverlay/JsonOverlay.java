@@ -15,6 +15,8 @@ package com.networknt.jsonoverlay;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 import com.fasterxml.jackson.core.JsonPointer;
@@ -197,18 +199,15 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 				return parentPath != null ? parentPath + "/" + encodePointerPart(pathInParent) : null;
 			}
 		} else if (creatingRef != null) {
-			return creatingRef.getFragment();
+			return creatingRef.getTarget().getFragment();
 		} else {
 			return null;
 		}
 	}
 
 	private String encodePointerPart(String part) {
-		// TODO fix this bogus special case
-		if (part.startsWith("components/")) {
-			return part;
-		}
-		return part.replaceAll("~", "~0").replaceAll("/", "~1");
+		// Map keys are single tokens. PropertiesOverlay paths are already pointers, e.g. components/schemas.
+		return parent instanceof MapOverlay<?> ? part.replace("~", "~0").replace("/", "~1") : part;
 	}
 
 	/* package */String _getJsonReference() {
@@ -217,14 +216,17 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 
 	/* package */String _getJsonReference(boolean forRef) {
 		if (creatingRef != null) {
-			return creatingRef.getNormalizedRef();
+			return creatingRef.getTarget().getNormalizedRef();
 		}
 		if (_isReference() && refOverlay._getReference().isValid() && !forRef) {
 			return refOverlay.getOverlay()._getJsonReference(false);
 		}
 		if (parent != null) {
 			String ref = parent._getJsonReference();
-			return ref + (ref.contains("#") ? "" : "#") + "/" + pathInParent;
+			// Encode only the new pointer part. The parent reference may already contain percent escapes.
+			String fragment = URLEncoder.encode(encodePointerPart(pathInParent), StandardCharsets.UTF_8)
+					.replace("+", "%20").replace("%7E", "~").replace("%2F", "/");
+			return ref + (ref.contains("#") ? "" : "#") + "/" + fragment;
 		} else {
 			return "#";
 		}
