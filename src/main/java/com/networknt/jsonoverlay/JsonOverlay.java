@@ -197,7 +197,7 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 				return parentPath != null ? parentPath + "/" + encodePointerPart(pathInParent) : null;
 			}
 		} else if (creatingRef != null) {
-			return creatingRef.getFragment();
+			return creatingRef.getTarget().getFragment();
 		} else {
 			return null;
 		}
@@ -217,7 +217,7 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 
 	/* package */String _getJsonReference(boolean forRef) {
 		if (creatingRef != null) {
-			return creatingRef.getNormalizedRef();
+			return creatingRef.getTarget().getNormalizedRef();
 		}
 		if (_isReference() && refOverlay._getReference().isValid() && !forRef) {
 			return refOverlay.getOverlay()._getJsonReference(false);
