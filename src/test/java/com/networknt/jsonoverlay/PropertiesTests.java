@@ -56,16 +56,40 @@ public class PropertiesTests {
 				var overlay = Foo.factory.create(ref.getJson(), null, manager);
 				overlay._setCreatingRef(ref);
 				Foo foo = Overlay.of(overlay).get();
-				String extension = Overlay.of(foo.getRootMap(), "x-note").getJsonReference();
+				var note = Overlay.of(foo.getRootMap(), "x-note");
+				Assertions.assertEquals(path + "/x-note", note.getPathFromRoot());
+				String extension = note.getJsonReference();
 				Assertions.assertEquals(prefix + path + "/x-note", extension);
 				Assertions.assertSame(tree.at(path + "/x-note"), manager.getReference(extension).getJson());
 				if (path.isEmpty()) {
-					String emptyKey = Overlay.of(foo.getMapField(), "").getJsonReference();
+					var entry = Overlay.of(foo.getMapField(), "");
+					Assertions.assertEquals("/map/", entry.getPathFromRoot());
+					String emptyKey = entry.getJsonReference();
 					Assertions.assertEquals(prefix + "/map/", emptyKey);
 					Assertions.assertSame(tree.at("/map/"), manager.getReference(emptyKey).getJson());
 				}
 			}
 		}
+	}
+
+	@Test
+	public void emptyMapKeyHasItsOwnSourcePosition() throws Exception {
+		var loader = new JsonLoader();
+		URL base = URI.create("https://example.invalid/spec.yaml").toURL();
+		var tree = loader.loadString(base, """
+				map:
+				  other: 1
+				  '': 2
+				""");
+		var manager = new ReferenceManager(base, tree, loader);
+		var root = Foo.factory.create(tree, null, manager);
+		root._setCreatingRef(manager.getDocReference());
+		Foo foo = Overlay.of(root).get();
+		var entry = Overlay.of(foo.getMapField(), "");
+		var position = entry.getPositionInfo().orElseThrow();
+		Assertions.assertEquals("/map/", position.getPointer().toString());
+		Assertions.assertEquals(base.toString(), position.getDocumentUrl());
+		Assertions.assertEquals(3, position.getLine());
 	}
 
 	@Test
