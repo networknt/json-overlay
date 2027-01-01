@@ -13,6 +13,8 @@
  **********************************************************************/
 package com.networknt.jsonoverlay;
 
+import java.net.URI;
+import java.net.URL;
 import java.util.*;
 
 import org.junit.jupiter.api.Assertions;
@@ -35,6 +37,36 @@ public class PropertiesTests {
 	private final Object MAP = new Object();
 	private final Object ROOT_MAP = new Object();
 	private final Object END = new Object();
+
+	@Test
+	public void generatedExtensionReferencesRoundTrip() throws Exception {
+		var loader = new JsonLoader();
+		var tree = loader.loadString(null, """
+				x-note: 1
+				map: {'': 2}
+				components:
+				  schemas:
+				    Pet: {x-note: 3}
+				""");
+		for (URL base : new URL[] { null, URI.create("https://example.invalid/spec.yaml").toURL() }) {
+			var manager = new ReferenceManager(base, tree, loader);
+			String prefix = base == null ? "#" : base + "#";
+			for (String path : List.of("", "/components/schemas/Pet")) {
+				var ref = path.isEmpty() ? manager.getDocReference() : manager.getReference("#" + path);
+				var overlay = Foo.factory.create(ref.getJson(), null, manager);
+				overlay._setCreatingRef(ref);
+				Foo foo = Overlay.of(overlay).get();
+				String extension = Overlay.of(foo.getRootMap(), "x-note").getJsonReference();
+				Assertions.assertEquals(prefix + path + "/x-note", extension);
+				Assertions.assertSame(tree.at(path + "/x-note"), manager.getReference(extension).getJson());
+				if (path.isEmpty()) {
+					String emptyKey = Overlay.of(foo.getMapField(), "").getJsonReference();
+					Assertions.assertEquals(prefix + "/map/", emptyKey);
+					Assertions.assertSame(tree.at("/map/"), manager.getReference(emptyKey).getJson());
+				}
+			}
+		}
+	}
 
 	@Test
 	public void testScalars() {

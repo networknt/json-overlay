@@ -223,6 +223,10 @@ public abstract class JsonOverlay<V> implements IJsonOverlay<V> {
 		}
 		if (parent != null) {
 			String ref = parent._getJsonReference();
+			// An empty property path shares the parent node. An empty map key is a real pointer token.
+			if (parent instanceof PropertiesOverlay<?> && pathInParent.isEmpty()) {
+				return ref;
+			}
 			// Encode only the new pointer part. The parent reference may already contain percent escapes.
 			String fragment = URLEncoder.encode(encodePointerPart(pathInParent), StandardCharsets.UTF_8)
 					.replace("+", "%20").replace("%7E", "~").replace("%2F", "/");
