@@ -44,6 +44,33 @@ class InMemoryReferenceTest {
 	}
 
 	@Test
+	void generatedReferencesRoundTripLiteralPropertyNames() throws IOException {
+		var memory = document("""
+				'first name': space
+				'first%20name': percent
+				'components/a~b': pointer
+				'café+#%': punctuation
+				""");
+		var url = URI.create("https://example.invalid/spec.yaml").toURL();
+		var based = new ReferenceManager(url, memory.loadDoc(), loader);
+		for (var manager : new ReferenceManager[] { memory, based }) {
+			var root = MapOverlay.getFactory(StringOverlay.factory, null).create(manager.loadDoc(), null, manager);
+			root._setCreatingRef(manager.getDocReference());
+			var properties = Overlay.of(root).get();
+			for (String key : properties.keySet()) {
+				String ref = Overlay.of(properties, key).getJsonReference();
+				assertSame(manager.loadDoc().get(key), manager.getReference(ref).getJson(), ref);
+			}
+			String prefix = manager == memory ? "#" : url + "#";
+			assertEquals(prefix + "/first%20name", Overlay.of(properties, "first name").getJsonReference());
+			assertEquals(prefix + "/first%2520name", Overlay.of(properties, "first%20name").getJsonReference());
+
+			Overlay.getMapOverlay(Overlay.of(root)).set("added%20key", "added");
+			assertEquals(prefix + "/added%2520key", Overlay.of(properties, "added%20key").getJsonReference());
+		}
+	}
+
+	@Test
 	void decodesFragmentsOnceBeforeCompilingPointers() throws IOException {
 		var memory = document("""
 				'first name': space

@@ -134,7 +134,9 @@ public final class MapOverlay<V> extends JsonOverlay<Map<String, V>> {
 
 	public void set(String key, V val) {
 		value.put(key, val);
-		overlays.put(key, valueOverlayFor(val));
+		JsonOverlay<V> child = valueOverlayFor(val);
+		child._setPathInParent(key);
+		overlays.put(key, child);
 	}
 
 	public void remove(String key) {
